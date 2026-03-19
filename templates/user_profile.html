@@ -1,0 +1,103 @@
+{% extends 'site_base.html' %}
+{% load static %}
+
+{% block content %}
+<main class="bili-home">
+    <section class="description-card mb-4">
+        <div class="d-flex flex-wrap align-items-center gap-3">
+            {% if profile_user.user_icon and profile_user.user_icon.name != 'avatar.jpg' %}
+                <img src="{{ profile_user.user_icon.url }}"
+                     alt="{{ profile_user.nickname|default:profile_user.username }}"
+                     class="rounded-circle"
+                     style="width: 96px; height: 96px; object-fit: cover;">
+            {% else %}
+                <div class="avatar-fallback d-flex align-items-center justify-content-center"
+                     style="width: 96px; height: 96px; font-size: 2rem;">
+                    {{ profile_user.nickname|default:profile_user.username|slice:":1"|upper }}
+                </div>
+            {% endif %}
+
+            <div class="flex-grow-1">
+                <h1 class="detail-title mb-2">
+                    {{ profile_user.nickname|default:profile_user.username }}
+                </h1>
+                <div class="text-muted mb-2">@{{ profile_user.username }}</div>
+
+                <div class="detail-stats">
+                    <span><i class="bi bi-collection-play"></i> {{ video_count }} video{{ video_count|pluralize }}</span>
+
+                    {% if profile_user.city or profile_user.nationality %}
+                        <span><i class="bi bi-geo-alt"></i> {{ profile_user.city|default:'' }}{% if profile_user.city and profile_user.nationality %}, {% endif %}{{ profile_user.nationality|default:'' }}</span>
+                    {% endif %}
+
+                    {% if profile_user.sex %}
+                        <span><i class="bi bi-person"></i> {{ profile_user.sex }}</span>
+                    {% endif %}
+
+                    {% if profile_user.age %}
+                        <span><i class="bi bi-calendar3"></i> {{ profile_user.age }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div>
+                {% if user.is_authenticated and user != profile_user %}
+                    {% if is_following %}
+                        <a href="{% url 'users:unfollow_user' %}?focus_id={{ profile_user.id }}&next={{ request.path }}"
+                           class="btn btn-ui-neutral">Following</a>
+                    {% else %}
+                        <a href="{% url 'users:follow_user' %}?focus_id={{ profile_user.id }}&next={{ request.path }}"
+                           class="btn btn-ui-primary">Follow</a>
+                    {% endif %}
+                {% elif not user.is_authenticated %}
+                    <a href="{% url 'users:login' %}" class="btn btn-ui-primary">Log in to follow</a>
+                {% endif %}
+            </div>
+        </div>
+    </section>
+
+    <section class="description-card">
+        <h2 class="mb-3">Videos</h2>
+
+        {% if video_list %}
+            <section class="bili-grid-page bili-grid-page--compact">
+                {% for video in video_list %}
+                    <article class="bili-video-card bili-video-card--compact">
+                        <a href="{% url 'videos:video_detail' video.id %}" class="bili-video-card__cover-link">
+                            {% if video.video_icon %}
+                                <img src="/media/{{ video.video_icon }}"
+                                     alt="{{ video.title }}"
+                                     class="bili-video-card__cover">
+                            {% else %}
+                                <img src="{% static 'images/default-video-cover.svg' %}"
+                                     alt="{{ video.title }}"
+                                     class="bili-video-card__cover">
+                            {% endif %}
+                            <div class="bili-video-card__overlay">
+                                <span><i class="bi bi-play-btn-fill"></i> {{ video.running_count|default:"0" }}</span>
+                                <span><i class="bi bi-heart-fill"></i> {{ video.like_count|default:"0" }}</span>
+                                <span>{{ video.running_time|default:"00:00" }}</span>
+                            </div>
+                        </a>
+
+                        <h3 class="bili-video-card__title">
+                            <a href="{% url 'videos:video_detail' video.id %}" class="text-decoration-none text-reset">
+                                {{ video.title }}
+                            </a>
+                        </h3>
+
+                        <div class="bili-video-card__meta">
+                            <a href="{% url 'users:user_profile' profile_user.id %}" class="text-decoration-none text-reset">
+                                {{ profile_user.nickname|default:profile_user.username }}
+                            </a>
+                            <span>{{ video.create_time|date:"m-d" }}</span>
+                        </div>
+                    </article>
+                {% endfor %}
+            </section>
+        {% else %}
+            <div class="empty-card">This creator has not uploaded any videos yet.</div>
+        {% endif %}
+    </section>
+</main>
+{% endblock content %}

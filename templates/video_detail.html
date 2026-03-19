@@ -1,0 +1,238 @@
+{% extends 'site_base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="detail-shell">
+    <section class="detail-top">
+        <div class="detail-main">
+            <div class="detail-main__header" id="detailMainHeader">
+                <h1 class="detail-title">{{ video.title }}</h1>
+                <div class="detail-stats">
+                    <span><i class="bi bi-play-fill" aria-hidden="true"></i> <span id="detail-play-count">{{ video.running_count }}</span></span>
+                    <span><i class="bi bi-heart-fill" aria-hidden="true"></i> <span id="detail-like-count">{{ video.like_count }}</span></span>
+                    <span><i class="bi bi-chat-dots" aria-hidden="true"></i> {{ video.comment_count }}</span>
+                    <span>{{ video.create_time|date:'Y-m-d H:i' }}</span>
+                </div>
+            </div>
+
+            {% if video.is_image %}
+            <div class="detail-gallery-shell">
+                <div class="detail-video-frame detail-video-frame--image" id="detailImageFrame">
+                    <button type="button" class="detail-gallery__nav detail-gallery__nav--prev{% if gallery_items|length < 2 %} is-hidden{% endif %}" id="detailGalleryPrev" aria-label="Previous image">
+                        <i class="bi bi-chevron-left" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="detail-gallery__nav detail-gallery__nav--next{% if gallery_items|length < 2 %} is-hidden{% endif %}" id="detailGalleryNext" aria-label="Next image">
+                        <i class="bi bi-chevron-right" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="detail-gallery__zoom" id="detailGalleryZoom" aria-label="Open image">
+                        <i class="bi bi-arrows-fullscreen" aria-hidden="true"></i>
+                    </button>
+                    <img src="{% if gallery_items %}{{ gallery_items.0.url }}{% else %}{{ video.video_file.url }}{% endif %}" alt="{{ video.title }}" class="detail-media-image detail-gallery__main-image" id="detailGalleryImage">
+                    <button type="button" class="detail-gallery__play-surface" id="detailGalleryOpen" aria-label="Open image"></button>
+                    <div class="detail-gallery__counter{% if gallery_items|length < 2 %} is-hidden{% endif %}" id="detailGalleryCounter">1 / {{ gallery_items|length|default:1 }}</div>
+                </div>
+                <div class="detail-gallery__thumbs{% if gallery_items|length < 2 %} is-single{% endif %}" id="detailGalleryThumbs">
+                    {% for item in gallery_items %}
+                    <button type="button" class="detail-gallery__thumb {% if forloop.first %}is-active{% endif %}" data-index="{{ forloop.counter0 }}" data-url="{{ item.url }}" data-label="{{ item.label }}" aria-label="Open {{ item.label }}">
+                        <img src="{{ item.url }}" alt="{{ item.label }}">
+                    </button>
+                    {% endfor %}
+                </div>
+            </div>
+            {% else %}
+            <div class="detail-video-frame detail-video-frame--video" style="--detail-video-cover: url('{% if video.video_icon %}/media/{{ video.video_icon }}{% else %}{% static 'images/default-video-cover.svg' %}{% endif %}');">
+                <video id="detailVideoPlayer" controls playsinline width="100%" poster="{% if video.video_icon %}/media/{{ video.video_icon }}{% else %}{% static 'images/default-video-cover.svg' %}{% endif %}">
+                    <source src="{{ video.video_file.url }}">
+                </video>
+            </div>
+            {% endif %}
+        </div>
+
+        <aside class="detail-side">
+            <div class="uploader-card detail-panel">
+                <a href="{% url 'users:user_profile' video.user.id %}" class="uploader-card__header text-decoration-none text-reset">
+                    {% if video.user.user_icon and video.user.user_icon.name != 'avatar.jpg' %}
+                        <img src="{{ video.user.user_icon.url }}" alt="{{ video.user.nickname|default:video.user.username }}">
+                    {% else %}
+                        <span class="avatar-fallback">{{ video.user.nickname|default:video.user.username|slice:":1"|upper }}</span>
+                    {% endif %}
+                    <div>
+                        <div class="fw-semibold">{{ video.user.nickname|default:video.user.username }}</div>
+                        <div class="text-muted small">Creator</div>
+                    </div>
+                </a>
+
+                {% if user.is_authenticated and user != video.user %}
+                    {% if is_following %}
+                        <a href="{% url 'users:unfollow_user' %}?focus_id={{ video.user.id }}&next={{ request.path }}" class="btn btn-ui-neutral w-100 mt-3">Following</a>
+                    {% else %}
+                        <a href="{% url 'users:follow_user' %}?focus_id={{ video.user.id }}&next={{ request.path }}" class="btn btn-ui-primary w-100 mt-3">Follow</a>
+                    {% endif %}
+                {% elif not user.is_authenticated %}
+                    <a href="{% url 'users:login' %}" class="btn btn-ui-primary w-100 mt-3">Log in to follow</a>
+                {% endif %}
+            </div>
+
+            <div class="recommendation-card">
+                <section class="recommendation-card__section recommendation-card__section--compact recommendation-card__section--creator detail-panel">
+                    <div class="recommendation-card__heading">
+                        <div>
+                            <h2>More from this creator</h2>
+                            <p>Keep browsing {{ video.user.nickname|default:video.user.username }}'s posts</p>
+                        </div>
+                        <a href="{% url 'users:user_profile' video.user.id %}" class="recommendation-card__more">See all <i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+                    </div>
+                    <div class="recommendation-list recommendation-list--compact">
+                        {% for item in more_from_creator %}
+                        <a href="{% url 'videos:video_detail' item.id %}" class="recommendation-item recommendation-item--card">
+                            <div class="recommendation-item__thumb">
+                                {% if item.video_icon %}
+                                    <img src="/media/{{ item.video_icon }}" alt="{{ item.title }}">
+                                {% else %}
+                                    <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ item.title }}">
+                                {% endif %}
+                                <span class="recommendation-item__badge">{{ item.media_label }}</span>
+                            </div>
+                            <div class="recommendation-item__body">
+                                <h3 class="recommendation-item__title">{{ item.title }}</h3>
+                                <div class="recommendation-item__meta">{{ item.create_time|date:'m-d H:i' }} · <span><i class="bi bi-play-fill" aria-hidden="true"></i> {{ item.running_count }}</span></div>
+                            </div>
+                        </a>
+                        {% empty %}
+                        <div class="recommendation-empty recommendation-empty--creator">No more uploads from this creator yet.</div>
+                        {% endfor %}
+                    </div>
+                </section>
+
+                <section class="recommendation-card__section recommendation-card__section--compact recommendation-card__section--related detail-panel">
+                    <div class="recommendation-card__heading">
+                        <div>
+                            <h2>You may also like</h2>
+                            <p>Similar posts other viewers are opening</p>
+                        </div>
+                    </div>
+                    <div class="recommendation-list recommendation-list--compact">
+                        {% for item in related_items %}
+                        <a href="{% url 'videos:video_detail' item.id %}" class="recommendation-item recommendation-item--card">
+                            <div class="recommendation-item__thumb">
+                                {% if item.video_icon %}
+                                    <img src="/media/{{ item.video_icon }}" alt="{{ item.title }}">
+                                {% else %}
+                                    <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ item.title }}">
+                                {% endif %}
+                                <span class="recommendation-item__badge">{{ item.media_label }}</span>
+                            </div>
+                            <div class="recommendation-item__body">
+                                <h3 class="recommendation-item__title">{{ item.title }}</h3>
+                                <div class="recommendation-item__meta">{{ item.user.nickname|default:item.user.username }} · <span><i class="bi bi-heart-fill" aria-hidden="true"></i> {{ item.like_count }}</span></div>
+                            </div>
+                        </a>
+                        {% empty %}
+                        <div class="recommendation-empty">No recommendations available yet.</div>
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+        </aside>
+    </section>
+
+    <section class="interaction-bar">
+        <button type="button" class="interaction-link {% if is_liked %}is-active{% endif %}" id="detailLikeButton" data-like-url="{% url 'videos:toggle_like' video.id %}" aria-label="{% if is_liked %}Unlike this post{% else %}Like this post{% endif %}">
+            <i class="bi bi-heart" aria-hidden="true"></i> <span id="detailLikeLabel">{% if is_liked %}Liked{% else %}Like{% endif %}</span>
+        </button>
+        <button type="button" class="interaction-link" id="shareButton" aria-label="Share this post">
+            <i class="bi bi-share" aria-hidden="true"></i> Share
+        </button>
+    </section>
+
+
+<div class="modal fade share-modal" id="shareModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered share-modal__dialog">
+        <div class="modal-content share-modal__content">
+            <button type="button" class="share-modal__close" data-bs-dismiss="modal" aria-label="Close">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
+            <div class="share-modal__body share-modal__body--compact">
+                <h2>Share this post</h2>
+                <p>Scan the QR code to open it quickly.</p>
+                <div class="share-modal__qr-wrap share-modal__qr-wrap--compact">
+                    <img src="" alt="QR code for this post" class="share-modal__qr" id="shareQrImage">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <section class="description-card">
+        <h2>Description</h2>
+        <p>{{ video.remark|default:'No description has been added yet.' }}</p>
+    </section>
+
+    <section class="comment-card" id="comments">
+        <h2>Comments</h2>
+        {% if user.is_authenticated %}
+        <form method="post" action="{% url 'videos:add_comment' video.id %}" class="comment-form">
+            {% csrf_token %}
+            <div class="comment-avatar">
+                {% if user.user_icon and user.user_icon.name != 'avatar.jpg' %}
+                    <img src="{{ user.user_icon.url }}" alt="{{ user.nickname|default:user.username }}">
+                {% else %}
+                    <span class="avatar-fallback">{{ user.nickname|default:user.username|slice:":1"|upper }}</span>
+                {% endif %}
+            </div>
+            <textarea name="content" rows="3" placeholder="Add comment..."></textarea>
+            <button type="submit" class="btn btn-ui-primary">Post</button>
+        </form>
+        {% else %}
+        <div class="empty-card comment-login-prompt">Please <a href="{% url 'users:login' %}">log in</a> to post a comment.</div>
+        {% endif %}
+
+        <div class="comment-list">
+            {% for comment in comments %}
+            <article class="comment-item">
+                <div class="comment-avatar">
+                    <a href="{% url 'users:user_profile' comment.user.id %}" class="text-decoration-none text-reset">
+                        {% if comment.user.user_icon and comment.user.user_icon.name != 'avatar.jpg' %}
+                            <img src="{{ comment.user.user_icon.url }}" alt="{{ comment.user.nickname|default:comment.user.username }}">
+                        {% else %}
+                            <span class="avatar-fallback">{{ comment.user.nickname|default:comment.user.username|slice:":1"|upper }}</span>
+                        {% endif %}
+                    </a>
+                </div>
+                <div class="comment-body">
+                    <div class="comment-meta">
+                        <strong>
+                            <a href="{% url 'users:user_profile' comment.user.id %}" class="text-decoration-none text-reset">
+                                {{ comment.user.nickname|default:comment.user.username }}
+                            </a>
+                        </strong>
+                        <span>{{ comment.create_time|date:'Y-m-d H:i' }}</span>
+                    </div>
+                    <p>{{ comment.content }}</p>
+                </div>
+            </article>
+            {% empty %}
+            <div class="empty-card">No comments yet. Be the first to say something.</div>
+            {% endfor %}
+        </div>
+    </section>
+</div>
+
+{% if video.is_image %}
+<div class="modal fade detail-lightbox" id="detailImageModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-xl">
+        <div class="modal-content detail-lightbox__content">
+            <button type="button" class="detail-lightbox__close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+            <button type="button" class="detail-lightbox__nav detail-lightbox__nav--prev{% if gallery_items|length < 2 %} is-hidden{% endif %}" id="detailLightboxPrev" aria-label="Previous image"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+            <img src="{% if gallery_items %}{{ gallery_items.0.url }}{% else %}{{ video.video_file.url }}{% endif %}" alt="{{ video.title }}" class="detail-lightbox__image" id="detailLightboxImage">
+            <button type="button" class="detail-lightbox__nav detail-lightbox__nav--next{% if gallery_items|length < 2 %} is-hidden{% endif %}" id="detailLightboxNext" aria-label="Next image"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'js/video-detail.js' %}?v=20260319shareview"></script>
+<script>window.detailVideoId = "{{ video.id }}";</script>
+{% endblock extra_js %}

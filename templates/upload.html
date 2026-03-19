@@ -1,0 +1,53 @@
+
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+{% if messages %}
+<div class="cv-message-stack" id="pageToastStack" aria-live="polite" aria-atomic="true">
+    {% for message in messages %}
+    <div class="cv-message cv-message--{{ message.tags|default:'info' }} js-page-toast">
+        <div class="cv-message__icon">
+            {% if 'success' in message.tags %}<i class="bi bi-check-circle-fill"></i>{% elif 'error' in message.tags %}<i class="bi bi-x-circle-fill"></i>{% else %}<i class="bi bi-info-circle-fill"></i>{% endif %}
+        </div>
+        <div class="cv-message__content">{{ message }}</div>
+        <button type="button" class="cv-message__close" aria-label="Close"><i class="bi bi-x"></i></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<div class="cv-message-stack" id="uploadInlineToastStack" aria-live="polite" aria-atomic="true"></div>
+
+<div class="panel-shell">
+    <h1 class="section-title">Upload Media</h1>
+    <form id="uploadMediaForm" action="{% url 'videos:upload_video' %}" method="post" enctype="multipart/form-data" class="row g-4">
+        {% csrf_token %}
+        <div class="col-12">
+            <label for="title" class="form-label">Title</label>
+            <input type="text" class="form-control" id="title" name="title" placeholder="Enter a clear title for this post" required>
+        </div>
+        <div class="col-12">
+            <label for="video" class="form-label">Select Media</label>
+            <div class="cv-file-picker" id="uploadMediaPicker">
+                <input type="file" class="cv-file-picker__input" id="video" name="video" accept="video/*,image/*" multiple required>
+                <button type="button" class="cv-file-picker__button" id="uploadMediaTrigger">Choose files</button>
+                <span class="cv-file-picker__label" id="uploadMediaLabel">No files selected</span>
+            </div>
+            <div class="form-text mt-2">Upload one video only, or select multiple images for one post.</div>
+        </div>
+        <div class="col-12">
+            <label for="remark" class="form-label">Description</label>
+            <textarea class="form-control" id="remark" name="remark" rows="5" placeholder="Add a short description"></textarea>
+        </div>
+        <div class="col-12 d-flex gap-2">
+            <button type="submit" class="btn btn-ui-primary px-4">Publish</button>
+            <a href="{% url 'videos:my_videos' %}" class="btn btn-ui-neutral px-4">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'js/upload-media.js' %}?v=20260319a"></script>
+{% endblock extra_js %}

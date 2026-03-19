@@ -1,0 +1,40 @@
+
+{% extends 'base.html' %}
+{% block content %}
+<div class="panel-shell">
+    <h1 class="section-title">Creators</h1>
+    <div class="table-responsive">
+        <table class="table align-middle table-hover">
+            <thead>
+            <tr><th>#</th><th>Creator</th><th>Gender</th><th>Age</th><th>Location</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+            {% for u in user_page.object_list %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>
+                    <a href="{% url 'users:user_profile' u.id %}" class="text-decoration-none text-reset">
+                        {{ u.nickname|default:u.username }}
+                    </a>
+                </td>
+                <td>{{ u.sex }}</td>
+                <td>{{ u.age }}</td>
+                <td>{{ u.nationality|default:'' }} {{ u.city|default:'' }}</td>
+                <td>
+                    {% if u.id in focus_ids %}
+                        <a href="{% url 'users:unfollow_user' %}?focus_id={{ u.id }}" class="btn btn-ui-neutral">
+                            Unfollow
+                        </a>
+                    {% else %}
+                        <a href="{% url 'users:follow_user' %}?focus_id={{ u.id }}" class="btn btn-ui-primary">
+                            Follow
+                        </a>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock content %}

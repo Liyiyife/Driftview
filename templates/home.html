@@ -1,0 +1,213 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DriftView</title>
+
+    <link rel="stylesheet" href="{% static 'css/bootstrap.min.css' %}">
+    <link rel="stylesheet" href="{% static 'lib/bootstrap-icons/font/bootstrap-icons.css' %}">
+    <link rel="stylesheet" href="{% static 'css/campus-ui.css' %}?v=20260318fix2">
+</head>
+<body class="bili-page">
+
+<header class="bili-header">
+    <div class="bili-header__inner">
+        <a href="{% url 'videos:home' %}" class="bili-logo">DriftView</a>
+        <form class="bili-search" action="{% url 'videos:search_results' %}" method="get" role="search">
+            <input type="hidden" name="tab" value="{{ active_tab|default:'for-you' }}">
+            <label for="home-search-input" class="bili-visually-hidden">Search media</label>
+            <input id="home-search-input" type="text" name="keyword" value="{{ keyword|default:'' }}" placeholder="Search media" aria-label="Search media">
+            <button type="submit" aria-label="Submit search">
+                <i class="bi bi-search" aria-hidden="true"></i>
+            </button>
+        </form>
+
+        <div class="bili-header__actions">
+            {% if user.is_authenticated %}
+                <a href="{% url 'users:notification_list' %}" class="bili-header__btn">Notifications</a>
+                <a href="{% url 'videos:upload_video' %}" class="bili-header__btn bili-header__btn--primary">Upload</a>
+                <a href="{% url 'videos:my_videos' %}" class="bili-user">
+                    {% if user.user_icon and user.user_icon.name != 'avatar.jpg' %}
+                        <img src="{{ user.user_icon.url }}" alt="{{ user.nickname|default:user.username }}">
+                    {% else %}
+                        <div class="bili-user__avatar">{{ user.nickname|default:user.username|slice:":1"|upper }}</div>
+                    {% endif %}
+                    <span>{{ user.nickname|default:user.username }}</span>
+                </a>
+            {% else %}
+                <a href="{% url 'users:login' %}" class="bili-header__btn">Login</a>
+                <a href="{% url 'users:register' %}" class="bili-header__btn bili-header__btn--primary">Register</a>
+            {% endif %}
+        </div>
+    </div>
+</header>
+
+<main class="bili-home">
+    <div class="bili-tabs">
+        <a href="{% url 'videos:home' %}?tab=for-you{% if keyword %}&keyword={{ keyword|urlencode }}{% endif %}" class="bili-tab {% if active_tab != 'following' %}bili-tab--active{% endif %}">For You</a>
+        <a href="{% url 'videos:home' %}?tab=following{% if keyword %}&keyword={{ keyword|urlencode }}{% endif %}" class="bili-tab {% if active_tab == 'following' %}bili-tab--active{% endif %}">Following</a>
+    </div>
+
+    {% if show_banner %}
+    <section class="bili-top-section">
+        <div class="bili-banner" id="homeBanner">
+            <div class="bili-banner__track" id="bannerTrack">
+                {% for video in banner_videos %}
+                <a href="{% url 'videos:video_detail' video.id %}" class="bili-banner__slide {% if forloop.first %}is-active{% endif %}" data-title="{{ video.title|escape }}">
+                    {% if video.video_icon %}
+                        <img src="/media/{{ video.video_icon }}" alt="{{ video.title }}">
+                    {% else %}
+                        <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ video.title }}">
+                    {% endif %}
+                    <div class="bili-banner__mask"></div>
+                </a>
+                {% empty %}
+                <div class="bili-banner__slide is-active" data-title="No uploads available yet">
+                    <img src="{% static 'images/default-video-cover.svg' %}" alt="Default banner">
+                    <div class="bili-banner__mask"></div>
+                </div>
+                {% endfor %}
+            </div>
+
+            <button type="button" class="bili-banner__arrow bili-banner__arrow--prev" id="bannerPrev" aria-label="Previous banner slide">‹</button>
+            <button type="button" class="bili-banner__arrow bili-banner__arrow--next" id="bannerNext" aria-label="Next banner slide">›</button>
+
+
+            <div class="bili-banner__footer">
+                <div class="bili-banner__meta-stack">
+                    <div class="bili-banner__current-title" id="bannerCurrentTitle">
+                        {% if banner_videos %}{{ banner_videos.0.title }}{% else %}No uploads available yet{% endif %}
+                    </div>
+                    <div class="bili-banner__dots" id="bannerDots">
+                        {% for video in banner_videos %}
+                        <button type="button"
+                                class="bili-banner__dot {% if forloop.first %}is-active{% endif %}"
+                                data-index="{{ forloop.counter0 }}"
+                                aria-label="Go to banner slide {{ forloop.counter }}">
+                        </button>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bili-top-grid" id="homeTopGrid">
+            {% for video in top_videos %}
+            <article class="bili-video-card">
+                <a href="{% url 'videos:video_detail' video.id %}" class="bili-video-card__cover-link">
+                    {% if video.video_icon %}
+                        <img src="/media/{{ video.video_icon }}" alt="{{ video.title }}" class="bili-video-card__cover">
+                    {% else %}
+                        <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ video.title }}" class="bili-video-card__cover">
+                    {% endif %}
+                    <div class="bili-video-card__overlay">
+                        <span><i class="bi bi-play-btn-fill"></i> {{ video.running_count|default:"0" }}</span>
+                        <span><i class="bi bi-heart-fill"></i> {{ video.like_count|default:"0" }}</span>
+                        {% if video.is_image %}<span>Image</span>{% else %}<span>{{ video.running_time|default:"00:00" }}</span>{% endif %}
+                    </div>
+                </a>
+
+                <h3 class="bili-video-card__title">{{ video.title }}</h3>
+
+                <div class="bili-video-card__meta">
+                    <a href="{% url 'users:user_profile' video.user.id %}" class="text-decoration-none text-reset">
+                        {{ video.user.nickname|default:video.user.username }}
+                    </a>
+                    <span>{{ video.create_time|date:"m-d" }}</span>
+                </div>
+            </article>
+            {% empty %}
+            <div class="bili-empty-card">No uploads found on this page.</div>
+            {% endfor %}
+        </div>
+    </section>
+
+    {% if bottom_videos %}
+    <section class="bili-bottom-grid">
+        {% for video in bottom_videos %}
+        <article class="bili-video-card bili-video-card--bottom">
+            <a href="{% url 'videos:video_detail' video.id %}" class="bili-video-card__cover-link">
+                {% if video.video_icon %}
+                    <img src="/media/{{ video.video_icon }}" alt="{{ video.title }}" class="bili-video-card__cover">
+                {% else %}
+                    <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ video.title }}" class="bili-video-card__cover">
+                {% endif %}
+                <div class="bili-video-card__overlay">
+                    <span><i class="bi bi-play-btn-fill"></i> {{ video.running_count|default:"0" }}</span>
+                    <span><i class="bi bi-heart-fill"></i> {{ video.like_count|default:"0" }}</span>
+                    {% if video.is_image %}<span>Image</span>{% else %}<span>{{ video.running_time|default:"00:00" }}</span>{% endif %}
+                </div>
+            </a>
+
+            <h3 class="bili-video-card__title">{{ video.title }}</h3>
+
+            <div class="bili-video-card__meta">
+                <a href="{% url 'users:user_profile' video.user.id %}" class="text-decoration-none text-reset">
+                    {{ video.user.nickname|default:video.user.username }}
+                </a>
+                <span>{{ video.create_time|date:"m-d" }}</span>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    {% endif %}
+    {% else %}
+    <section class="bili-grid-page bili-grid-page--compact">
+        {% for video in page_videos %}
+        <article class="bili-video-card bili-video-card--compact">
+            <a href="{% url 'videos:video_detail' video.id %}" class="bili-video-card__cover-link">
+                {% if video.video_icon %}
+                    <img src="/media/{{ video.video_icon }}" alt="{{ video.title }}" class="bili-video-card__cover">
+                {% else %}
+                    <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ video.title }}" class="bili-video-card__cover">
+                {% endif %}
+                <div class="bili-video-card__overlay">
+                    <span><i class="bi bi-play-btn-fill"></i> {{ video.running_count|default:"0" }}</span>
+                    <span><i class="bi bi-heart-fill"></i> {{ video.like_count|default:"0" }}</span>
+                    {% if video.is_image %}<span>Image</span>{% else %}<span>{{ video.running_time|default:"00:00" }}</span>{% endif %}
+                </div>
+            </a>
+            <h3 class="bili-video-card__title">{{ video.title }}</h3>
+            <div class="bili-video-card__meta">
+                <a href="{% url 'users:user_profile' video.user.id %}" class="text-decoration-none text-reset">
+                    {{ video.user.nickname|default:video.user.username }}
+                </a>
+                <span>{{ video.create_time|date:"m-d" }}</span>
+            </div>
+        </article>
+        {% empty %}
+        <div class="bili-empty-card">No uploads found on this page.</div>
+        {% endfor %}
+    </section>
+    {% endif %}
+
+    {% if video_page %}
+    <nav class="bili-pagination" aria-label="Homepage pagination">
+        {% if video_page.has_previous %}
+            <a class="bili-pagination__item bili-pagination__item--arrow" href="{% url 'videos:home' %}?page={{ video_page.previous_page_number }}&tab={{ active_tab }}{% if keyword %}&keyword={{ keyword|urlencode }}{% endif %}" aria-label="Go to previous page">‹</a>
+        {% else %}
+            <span class="bili-pagination__item bili-pagination__item--arrow is-disabled">‹</span>
+        {% endif %}
+
+        {% for page_num in page_range %}
+            {% if page_num == current_page %}
+                <span class="bili-pagination__item is-active" aria-current="page">{{ page_num }}</span>
+            {% else %}
+                <a class="bili-pagination__item" href="{% url 'videos:home' %}?page={{ page_num }}&tab={{ active_tab }}{% if keyword %}&keyword={{ keyword|urlencode }}{% endif %}" aria-label="Go to page {{ page_num }}">{{ page_num }}</a>
+            {% endif %}
+        {% endfor %}
+
+        {% if video_page.has_next %}
+            <a class="bili-pagination__item bili-pagination__item--arrow" href="{% url 'videos:home' %}?page={{ video_page.next_page_number }}&tab={{ active_tab }}{% if keyword %}&keyword={{ keyword|urlencode }}{% endif %}" aria-label="Go to next page">›</a>
+        {% else %}
+            <span class="bili-pagination__item bili-pagination__item--arrow is-disabled">›</span>
+        {% endif %}
+    </nav>
+    {% endif %}
+</main>
+
+<script src="{% static 'js/home-carousel.js' %}?v=20260318fix2"></script>
+</body>
+</html>

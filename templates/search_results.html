@@ -1,0 +1,80 @@
+{% extends 'site_base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="panel-shell panel-shell--wide">
+    <div class="video-toolbar video-toolbar--stacked">
+        <div>
+            <h1 class="section-title mb-0">Search Results</h1>
+            <p class="section-subtitle mb-0">
+                {% if keyword %}
+                    {{ result_count }} result{{ result_count|pluralize }} for "{{ keyword }}"
+                {% else %}
+                    Enter a keyword to search images and videos.
+                {% endif %}
+            </p>
+        </div>
+    </div>
+
+    <section class="bili-grid-page bili-grid-page--compact">
+        {% for video in video_list %}
+        <article class="bili-video-card bili-video-card--compact">
+            <a href="{% url 'videos:video_detail' video.id %}" class="bili-video-card__cover-link">
+                {% if video.video_icon %}
+                    <img src="/media/{{ video.video_icon }}" alt="{{ video.title }}" class="bili-video-card__cover">
+                {% else %}
+                    <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ video.title }}" class="bili-video-card__cover">
+                {% endif %}
+                <div class="bili-video-card__overlay">
+                    <span><i class="bi bi-play-btn-fill"></i> {{ video.running_count|default:"0" }}</span>
+                    <span><i class="bi bi-heart-fill"></i> {{ video.like_count|default:"0" }}</span>
+                    {% if video.is_image %}<span>Image</span>{% else %}<span>{{ video.running_time|default:"00:00" }}</span>{% endif %}
+                </div>
+            </a>
+
+            <h3 class="bili-video-card__title">
+                <a href="{% url 'videos:video_detail' video.id %}" class="text-decoration-none text-reset">
+                    {{ video.title }}
+                </a>
+            </h3>
+
+            <div class="bili-video-card__meta">
+                <a href="{% url 'users:user_profile' video.user.id %}" class="text-decoration-none text-reset">
+                    {{ video.user.nickname|default:video.user.username }}
+                </a>
+                <span>{{ video.create_time|date:"m-d" }}</span>
+            </div>
+        </article>
+        {% empty %}
+        <div class="bili-empty-card">No uploads matched your search.</div>
+        {% endfor %}
+    </section>
+
+    {% if video_page %}
+    <nav class="bili-pagination" aria-label="Search pagination">
+        {% if video_page.has_previous %}
+            <a class="bili-pagination__item bili-pagination__item--arrow"
+               href="?keyword={{ keyword|urlencode }}&page={{ video_page.previous_page_number }}">‹</a>
+        {% else %}
+            <span class="bili-pagination__item bili-pagination__item--arrow is-disabled">‹</span>
+        {% endif %}
+
+        {% for page_num in page_range %}
+            {% if page_num == current_page %}
+                <span class="bili-pagination__item is-active">{{ page_num }}</span>
+            {% else %}
+                <a class="bili-pagination__item"
+                   href="?keyword={{ keyword|urlencode }}&page={{ page_num }}">{{ page_num }}</a>
+            {% endif %}
+        {% endfor %}
+
+        {% if video_page.has_next %}
+            <a class="bili-pagination__item bili-pagination__item--arrow"
+               href="?keyword={{ keyword|urlencode }}&page={{ video_page.next_page_number }}">›</a>
+        {% else %}
+            <span class="bili-pagination__item bili-pagination__item--arrow is-disabled">›</span>
+        {% endif %}
+    </nav>
+    {% endif %}
+</div>
+{% endblock content %}

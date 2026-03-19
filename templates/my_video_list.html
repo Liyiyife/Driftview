@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="panel-shell panel-shell--wide">
+    <div class="video-toolbar video-toolbar--stacked">
+        <div>
+            <h1 class="section-title mb-0">My Uploads</h1>
+            <p class="section-subtitle mb-0">Manage the images and videos you have already uploaded.</p>
+        </div>
+    </div>
+
+    <div class="user-video-grid user-video-grid--manage">
+        {% for video in video_page.object_list %}
+        <article class="user-video-card user-video-card--manage">
+            <a class="user-video-card__cover user-video-card__cover--manage {% if video.is_image %}user-video-card__cover--image{% else %}user-video-card__cover--video{% endif %}"
+               href="{% url 'videos:video_detail' video.id %}">
+                {% if video.video_icon %}
+                    <img src="/media/{{ video.video_icon }}" alt="{{ video.title }}">
+                {% else %}
+                    <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ video.title }}">
+                {% endif %}
+            </a>
+
+            <div class="user-video-card__content user-video-card__content--manage">
+                <div class="user-video-card__topbar user-video-card__topbar--manage">
+                    <div class="user-video-card__toprow">
+                        <div class="video-card__author">
+                            {% if user.user_icon and user.user_icon.name != 'avatar.jpg' %}
+                                <img src="{{ user.user_icon.url }}" alt="{{ user.nickname|default:user.username }}">
+                            {% else %}
+                                <div class="avatar-fallback">{{ user.nickname|default:user.username|slice:":1"|upper }}</div>
+                            {% endif %}
+                            <span>{{ user.nickname|default:user.username }}</span>
+                        </div>
+
+                        <button type="button"
+                                class="btn btn-ui-neutral btn-sm btn-ui-preview js-open-player"
+                                data-video-id="{{ video.id }}"
+                                data-media-url="{{ video.video_file.url }}"
+                                data-media-title="{{ video.title }}"
+                                data-media-type="{{ video.media_type }}">
+                            <i class="bi bi-eye"></i><span>Preview</span>
+                        </button>
+                    </div>
+                    <div class="user-video-card__top-actions">
+                        <div class="user-video-card__time">{{ video.create_time|date:'Y-m-d H:i:s' }}</div>
+                    </div>
+                </div>
+
+                <div class="user-video-card__middle">
+                    <a class="user-video-card__title" href="{% url 'videos:video_detail' video.id %}">
+                        {{ video.title }}
+                    </a>
+                    {% if video.remark %}
+                        <p class="user-video-card__remark user-video-card__remark--manage">
+                            {{ video.remark|truncatechars:88 }}
+                        </p>
+                    {% endif %}
+                </div>
+
+                <div class="user-video-card__footer">
+                    <div class="user-video-card__stats">
+                        <span><i class="bi bi-play-fill"></i> {{ video.running_count|default:'0' }}</span>
+                        <span><i class="bi bi-heart-fill"></i> {{ video.like_count|default:'0' }}</span>
+                        <span><i class="bi bi-chat-dots-fill"></i> {{ video.comment_count|default:'0' }}</span>
+                    </div>
+
+                    <div class="user-video-card__actions">
+                        <a href="{% url 'videos:video_detail' video.id %}" class="btn btn-ui-neutral btn-sm">View</a>
+                        <form method="post" action="{% url 'videos:delete_video' video.id %}" class="m-0 js-delete-form" data-title="{{ video.title|escapejs }}">
+                            {% csrf_token %}
+                            <button type="button" class="btn btn-ui-delete btn-sm btn-ui-delete--element js-delete-trigger"><i class="bi bi-trash3"></i><span>Delete</span></button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </article>
+        {% empty %}
+        <div class="empty-card empty-card--large">You have not uploaded any images or videos yet.</div>
+        {% endfor %}
+    </div>
+
+    <div class="video-pagination-wrap">
+        <nav aria-label="My video pagination">
+            <ul class="pagination pagination-ui mb-0">
+                {% if video_page.has_previous %}
+                    <li class="page-item"><a class="page-link" href="{% url 'videos:my_videos' %}?page={{ video_page.previous_page_number }}">‹</a></li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">‹</span></li>
+                {% endif %}
+                {% for page_num in page_range %}
+                    {% if page_num == current_page %}
+                        <li class="page-item active"><span class="page-link">{{ page_num }}</span></li>
+                    {% else %}
+                        <li class="page-item"><a class="page-link" href="{% url 'videos:my_videos' %}?page={{ page_num }}">{{ page_num }}</a></li>
+                    {% endif %}
+                {% endfor %}
+                {% if video_page.has_next %}
+                    <li class="page-item"><a class="page-link" href="{% url 'videos:my_videos' %}?page={{ video_page.next_page_number }}">›</a></li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">›</span></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+</div>
+
+<div class="modal fade" id="playerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title js-player-title"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <video id="playerVideo" controls width="100%" class="rounded d-none">
+                    <source id="playerSource" src="">
+                </video>
+                <img id="playerImage" src="" alt="Preview image" class="img-fluid rounded d-none">
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="cv-dialog cv-el-dialog modal fade" id="deleteConfirmModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered cv-dialog__wrap">
+        <div class="modal-content cv-dialog__content cv-el-dialog__content">
+            <div class="cv-dialog__icon"><i class="bi bi-exclamation-circle"></i></div>
+            <button type="button" class="cv-el-dialog__close" data-bs-dismiss="modal" aria-label="Close"><i class="bi bi-x-lg"></i></button>
+            <div class="cv-dialog__body">
+                <h5 class="cv-dialog__title">Delete this post?</h5>
+                <p class="cv-dialog__text">This action cannot be undone. <strong id="deleteTargetTitle"></strong> will be removed from your uploads.</p>
+            </div>
+            <div class="cv-dialog__actions">
+                <button type="button" class="btn btn-ui-neutral" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-ui-delete-solid" id="confirmDeleteButton">Delete</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if messages %}
+<div class="cv-message-stack" id="pageToastStack" aria-live="polite" aria-atomic="true">
+    {% for message in messages %}
+    <div class="cv-message cv-message--{{ message.tags|default:'info' }} js-page-toast">
+        <div class="cv-message__icon">
+            {% if 'success' in message.tags %}<i class="bi bi-check-circle-fill"></i>{% elif 'error' in message.tags %}<i class="bi bi-x-circle-fill"></i>{% else %}<i class="bi bi-info-circle-fill"></i>{% endif %}
+        </div>
+        <div class="cv-message__content">{{ message }}</div>
+        <button type="button" class="cv-message__close" aria-label="Close"><i class="bi bi-x"></i></button>
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'js/video-list.js' %}?v=20260318f"></script>
+<script src="{% static 'js/my-video-manage.js' %}?v=20260318f"></script>
+{% endblock extra_js %}

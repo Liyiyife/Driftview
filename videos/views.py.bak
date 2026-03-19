@@ -1,0 +1,271 @@
+import os
+import shutil
+import subprocess
+
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+from django.db.models import F
+from django.http import HttpResponseBadRequest, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse, reverse_lazy
+from django.views import View
+from django.views.decorators.http import require_POST
+
+from users.models import UserFocusModel, UserModel
+from .models import VideoComment, VideoLike, VideoModel
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+from videos.models import VideoModel
+
+
+@login_required(login_url='/users/login/')
+def index(request):
+    videos = list(
+        VideoModel.objects.filter(is_success=True)
+        .select_related('user')
+        .order_by('-create_time')
+    )
+
+    banner_videos = videos[:5]
+    top_videos = videos[:6]
+    bottom_videos = videos[6:11]
+
+    context = {
+        'banner_videos': banner_videos,
+        'top_videos': top_videos,
+        'bottom_videos': bottom_videos,
+    }
+    return render(request, 'home.html', context)
+
+
+def home(request):
+    keyword = request.GET.get('keyword', '').strip()
+    tab = request.GET.get('tab', 'for-you')
+
+    queryset = VideoModel.objects.filter(is_success=True).select_related('user').order_by('-create_time')
+
+    if keyword:
+        queryset = queryset.filter(title__icontains=keyword)
+
+    if tab == 'following':
+        if request.user.is_authenticated:
+            following_ids = UserFocusModel.objects.filter(cur_user=request.user).values_list('focus_user_id', flat=True)
+            queryset = queryset.filter(user_id__in=following_ids)
+        else:
+            queryset = queryset.none()
+
+    videos = list(queryset[:12])
+    banner_videos = videos[:5]
+    top_videos = videos[5:11]
+    bottom_videos = videos[11:19]
+
+    if not top_videos:
+        top_videos = videos[5:] if len(videos) > 5 else videos[:6]
+    if not bottom_videos:
+        bottom_videos = videos[11:] if len(videos) > 11 else videos[6:14]
+
+    return render(request, 'home.html', {
+        'banner_videos': banner_videos,
+        'top_videos': top_videos,
+        'bottom_videos': bottom_videos,
+        'active_tab': tab,
+        'keyword': keyword,
+        'show_sidebar': False,
+    })
+
+
+def get_media_tool_paths():
+    ffmpeg_path = getattr(settings, 'FFMPEG_PATH', '') or shutil.which('ffmpeg')
+    ffprobe_path = getattr(settings, 'FFPROBE_PATH', '') or shutil.which('ffprobe')
+    return ffmpeg_path, ffprobe_path
+
+
+def run_media_commands(video_path, image_path):
+    ffmpeg_path, ffprobe_path = get_media_tool_paths()
+    if not ffmpeg_path or not ffprobe_path:
+        return False, 0
+
+    duration_cmd = [
+        ffprobe_path, '-v', 'error', '-show_entries', 'format=duration',
+        '-of', 'default=noprint_wrappers=1:nokey=1', '-i', video_path,
+    ]
+    cover_cmd = [ffmpeg_path, '-ss', '00:00:05', '-i', video_path, '-vframes', '1', image_path, '-y']
+
+    try:
+        duration_result = subprocess.run(duration_cmd, capture_output=True, text=True)
+        cover_result = subprocess.run(cover_cmd, capture_output=True, text=True)
+    except FileNotFoundError:
+        return False, 0
+
+    if duration_result.returncode != 0 or cover_result.returncode != 0:
+        return False, 0
+
+    try:
+        seconds = int(float(duration_result.stdout.strip()))
+    except (TypeError, ValueError):
+        seconds = 0
+
+    return True, seconds
+
+
+def process_video_assets(video_id, video_path, image_path):
+    ok, seconds = run_media_commands(video_path, image_path)
+
+    if ok:
+        image_name = os.path.basename(image_path)
+        running_time = '%02d:%02d' % (int(seconds / 60), seconds % 60)
+        VideoModel.objects.filter(id=video_id).update(
+            video_icon=image_name,
+            running_time=running_time,
+            is_success=True,
+        )
+    else:
+        VideoModel.objects.filter(id=video_id).update(
+            running_time='00:00',
+            is_success=True,
+        )
+
+
+class UploadVideoView(LoginRequiredMixin, View):
+    login_url = reverse_lazy('users:login')
+
+    def get(self, request):
+        return render(request, 'upload.html', {'show_sidebar': True})
+
+    def post(self, request):
+        title = request.POST.get('title', '').strip()
+        remark = request.POST.get('remark', '').strip()
+        video_file = request.FILES.get('video')
+
+        if not title:
+            return HttpResponseBadRequest('Title is required.')
+        if not video_file:
+            return HttpResponseBadRequest('Please choose a video file.')
+
+        video = VideoModel.objects.create(
+            title=title,
+            remark=remark,
+            video_file=video_file,
+            user=request.user,
+        )
+
+        media_dir = os.path.join(settings.BASE_DIR, 'media')
+        os.makedirs(media_dir, exist_ok=True)
+        image_path = os.path.join(media_dir, f'{video.id}.jpg')
+        process_video_assets(video.id, video.video_file.path, image_path)
+        return redirect('videos:my_videos')
+
+
+class VideoListView(LoginRequiredMixin, View):
+    login_url = reverse_lazy('users:login')
+
+    def get(self, request, mode):
+        if mode == 'mine':
+            return self.my_video_list(request)
+        if mode == 'user':
+            return self.user_video_list(request)
+        return HttpResponseBadRequest('Unsupported mode.')
+
+    def my_video_list(self, request):
+        videos = VideoModel.objects.filter(user=request.user, is_success=True).select_related('user').order_by('-create_time')
+        page_num = request.GET.get('page', 1)
+        paginator = Paginator(videos, 4)
+
+        try:
+            page = paginator.page(page_num)
+        except PageNotAnInteger:
+            page = paginator.page(1)
+        except EmptyPage:
+            page = paginator.page(paginator.num_pages)
+
+        return render(request, 'my_video_list.html', {
+            'video_page': page,
+            'page_range': paginator.page_range,
+            'current_page': page.number,
+            'show_sidebar': True,
+        })
+
+    def user_video_list(self, request):
+        user_id = request.GET.get('uid')
+        profile_user = get_object_or_404(UserModel, id=user_id)
+        videos = VideoModel.objects.filter(user=profile_user, is_success=True).select_related('user').order_by('-create_time')
+        return render(request, 'user_video_list.html', {
+            'video_list': videos,
+            'my_user': profile_user,
+            'show_sidebar': True,
+        })
+
+
+def video_detail(request, video_id):
+    video = get_object_or_404(VideoModel.objects.select_related('user'), id=video_id, is_success=True)
+    comments = VideoComment.objects.filter(video=video).select_related('user')
+    is_liked = False
+    is_following = False
+
+    if request.user.is_authenticated:
+        is_liked = VideoLike.objects.filter(user=request.user, video=video).exists()
+        if request.user != video.user:
+            is_following = UserFocusModel.objects.filter(cur_user=request.user, focus_user=video.user).exists()
+
+    return render(request, 'video_detail.html', {
+        'video': video,
+        'comments': comments,
+        'is_liked': is_liked,
+        'is_following': is_following,
+        'keyword': '',
+        'show_sidebar': False,
+    })
+
+
+@require_POST
+@login_required(login_url='/users/login/')
+def play_video(request):
+    video_id = request.POST.get('video_id')
+    video = get_object_or_404(VideoModel, id=video_id, is_success=True)
+    VideoModel.objects.filter(id=video.id).update(running_count=F('running_count') + 1)
+    video.refresh_from_db(fields=['running_count'])
+    return JsonResponse({'ok': True, 'running_count': video.running_count})
+
+
+@require_POST
+@login_required(login_url='/users/login/')
+def delete_video(request, video_id):
+    video = get_object_or_404(VideoModel, id=video_id, user=request.user)
+    video.delete()
+    return redirect('videos:my_videos')
+
+
+@require_POST
+@login_required(login_url='/users/login/')
+def toggle_like(request, video_id):
+    video = get_object_or_404(VideoModel, id=video_id, is_success=True)
+    like, created = VideoLike.objects.get_or_create(user=request.user, video=video)
+
+    if created:
+        VideoModel.objects.filter(id=video.id).update(like_count=F('like_count') + 1)
+        liked = True
+    else:
+        like.delete()
+        VideoModel.objects.filter(id=video.id, like_count__gt=0).update(like_count=F('like_count') - 1)
+        liked = False
+
+    video.refresh_from_db(fields=['like_count'])
+    return JsonResponse({'liked': liked, 'like_count': video.like_count})
+
+
+@require_POST
+@login_required(login_url='/users/login/')
+def add_comment(request, video_id):
+    video = get_object_or_404(VideoModel, id=video_id, is_success=True)
+    content = request.POST.get('content', '').strip()
+
+    if not content:
+        return redirect('videos:video_detail', video_id=video.id)
+
+    VideoComment.objects.create(user=request.user, video=video, content=content)
+    VideoModel.objects.filter(id=video.id).update(comment_count=F('comment_count') + 1)
+    detail_url = reverse('videos:video_detail', kwargs={'video_id': video.id})
+    return redirect(f'{detail_url}#comments')

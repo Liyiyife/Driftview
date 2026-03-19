@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="panel-shell">
+    <h1 class="section-title">Notifications</h1>
+
+    {% if notifications %}
+        <div class="list-group mt-3">
+            {% for notice in notifications %}
+                <div class="list-group-item">
+                    <div class="d-flex w-100 justify-content-between">
+                        <strong>
+                            <a href="{% url 'users:user_profile' notice.sender.id %}" class="text-decoration-none text-reset">
+                                {{ notice.sender.nickname|default:notice.sender.username }}
+                            </a>
+                        </strong>
+                        <small class="text-muted">{{ notice.create_time|date:'Y-m-d H:i' }}</small>
+                    </div>
+
+                    <div>{{ notice.content }}</div>
+
+                    {% if notice.video %}
+                        <small class="text-muted">
+                            <a href="{% url 'videos:video_detail' notice.video.id %}" class="text-decoration-none">
+                                Video: {{ notice.video.title }}
+                            </a>
+                        </small>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <p class="text-muted mb-0">No notifications yet.</p>
+    {% endif %}
+</div>
+{% endblock content %}

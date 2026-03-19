@@ -1,0 +1,104 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="panel-shell">
+    <div class="video-toolbar">
+        <h1 class="section-title mb-0">My Videos</h1>
+    </div>
+
+    <div class="video-grid">
+        {% for video in video_page.object_list %}
+        <article class="video-card">
+            <a class="video-card__cover" href="{% url 'videos:video_detail' video.id %}">
+                {% if video.video_icon %}
+                    <img src="/media/{{ video.video_icon }}" alt="{{ video.title }}">
+                {% else %}
+                    <img src="{% static 'images/default-video-cover.svg' %}" alt="{{ video.title }}">
+                {% endif %}
+            </a>
+
+            <div class="video-card__meta">
+                <div>
+                    <button type="button" class="btn btn-ui-neutral btn-sm js-open-player" data-video-id="{{ video.id }}" data-video-url="{{ video.video_file.url }}" data-video-title="{{ video.title }}">Play</button>
+                </div>
+
+                <div class="video-card__author">
+                    {% if user.user_icon and user.user_icon.name != 'avatar.jpg' %}
+                        <img src="{{ user.user_icon.url }}" alt="{{ user.username }}">
+                    {% else %}
+                        <div class="avatar-fallback">{{ user.username|slice:":1"|upper }}</div>
+                    {% endif %}
+                    <span>{{ user.username }}</span>
+                </div>
+
+                <div class="text-muted">{{ video.create_time|date:'Y-m-d H:i:s' }}</div>
+
+                <div class="video-card__stats">
+                    <span><i class="bi bi-play-fill"></i> {{ video.running_count|default:'0' }}</span>
+                    <span><i class="bi bi-heart-fill"></i> <span id="like-count-{{ video.id }}">{{ video.like_count|default:'0' }}</span></span>
+                </div>
+
+                <div>
+                    <button type="button" class="btn btn-ui-primary btn-sm js-like-button" data-like-url="{% url 'videos:toggle_like' video.id %}">Like</button>
+                </div>
+            </div>
+
+            <a class="video-card__title text-decoration-none text-dark" href="{% url 'videos:video_detail' video.id %}">{{ video.title }}</a>
+
+            <div class="video-card__footer">
+                <a href="{% url 'videos:video_detail' video.id %}" class="btn btn-ui-neutral btn-sm">View</a>
+                <form method="post" action="{% url 'videos:delete_video' video.id %}" class="m-0">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-ui-danger btn-sm" onclick="return confirm('Delete {{ video.title|escapejs }}?');">Delete</button>
+                </form>
+            </div>
+        </article>
+        {% empty %}
+        <div class="card border-0 shadow-sm"><div class="card-body p-4"><p class="mb-0 text-muted">You have not uploaded any videos yet.</p></div></div>
+        {% endfor %}
+    </div>
+
+    <div class="mt-4">
+        <nav aria-label="My video pagination">
+            <ul class="pagination">
+                {% if video_page.has_previous %}
+                    <li class="page-item"><a class="page-link" href="{% url 'videos:my_videos' %}?page={{ video_page.previous_page_number }}">«</a></li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">«</span></li>
+                {% endif %}
+                {% for page_num in page_range %}
+                    {% if page_num == current_page %}
+                        <li class="page-item active"><span class="page-link">{{ page_num }}</span></li>
+                    {% else %}
+                        <li class="page-item"><a class="page-link" href="{% url 'videos:my_videos' %}?page={{ page_num }}">{{ page_num }}</a></li>
+                    {% endif %}
+                {% endfor %}
+                {% if video_page.has_next %}
+                    <li class="page-item"><a class="page-link" href="{% url 'videos:my_videos' %}?page={{ video_page.next_page_number }}">»</a></li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link">»</span></li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+</div>
+
+<div class="modal fade" id="playerModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title js-player-title"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <video id="playerVideo" controls width="100%" class="rounded"><source id="playerSource" src="" type="video/mp4"></video>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock content %}
+
+{% block extra_js %}
+<script src="{% static 'js/video-list.js' %}"></script>
+{% endblock extra_js %}

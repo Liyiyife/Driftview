@@ -1,0 +1,189 @@
+{% extends 'base.html' %}
+{% block content %}
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-4">
+
+            <div class="row">
+
+                <div class="col-lg-8">
+                    <div class="card">
+                        <div class="card-body">
+                            <form action="{% url 'users:user_info' %}" id="form2" method="post" enctype="multipart/form-data">
+                                {% csrf_token%}
+                                <div class="mb-3 row">
+                                    <label for="username2" class="col-sm-3 col-form-label">Username</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" readonly="readonly" id="username"
+                                               name="username"
+                                               value="{{ user.username }}">
+                                    </div>
+                                </div>
+                                <div class="mb-3 row">
+                                    <label for="nickn2" class="col-sm-3 col-form-label">Nickname</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" id="nickname" name="nickname"
+                                               value="{{ user.nickname|default:'' }}">
+                                    </div>
+                                </div>
+                                <div class="mb-3 row">
+                                    <label for="email2" class="col-sm-3 col-form-label">E-mail</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" id="email" name="email"
+                                               value="{{ user.email|default:'' }}">
+                                    </div>
+                                </div>
+                                <div class="mb-3 row">
+                                    <label for="phone2" class="col-sm-3 col-form-label">Phone Number</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" id="phone"
+                                               name="phone"
+                                               value="{{ user.phone|default:'' }}">
+                                    </div>
+                                </div>
+                                <div class="mb-3 row">
+                                    <label for="sex2" class="col-sm-3 col-form-label">Gender</label>
+                                    <div class="col-sm-9">
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="sex"
+                                                id="genderMale" value="Male"
+                                                {% if user.sex == 'Male' %}checked{% endif %}>
+                                            <label class="form-check-label" for="genderMale">Male</label>
+                                        </div>
+
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="sex"
+                                                id="genderFemale" value="Female"
+                                                {% if user.sex == 'Female' %}checked{% endif %}>
+                                            <label class="form-check-label" for="genderFemale">Female</label>
+                                        </div>
+
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="sex"
+                                                id="genderOther" value="Other"
+                                                {% if user.sex == 'Other' %}checked{% endif %}>
+                                            <label class="form-check-label" for="genderOther">Other</label>
+                                        </div>
+
+                                        <div class="form-check form-check-inline">
+                                            <input class="form-check-input" type="radio" name="sex"
+                                                id="genderPreferNot" value="Prefer not to say"
+                                                {% if user.sex == 'Prefer not to say' or not user.sex %}checked{% endif %}>
+                                            <label class="form-check-label" for="genderPreferNot">Prefer not to say</label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3 row">
+                                    <label for="age2" class="col-sm-3 col-form-label">Age</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" id="age" name="age"
+                                               value="{{ user.age|default:0 }}">
+                                    </div>
+                                </div>
+                                <div class="mb-3 row">
+                                    <label for="name2" class="col-sm-3 col-form-label">Name</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" id="real_name" name="real_name"
+                                               value="{{ user.real_name|default:'' }}">
+                                    </div>
+                                </div>
+                                <div class="mb-3 row">
+                                    <label for="country2" class="col-sm-3 col-form-label">Country</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" id="nationality" name="nationality"
+                                               value="{{ user.nationality|default:'' }}">
+                                    </div>
+                                </div>
+                                <div class="mb-3 row">
+                                    <label for="city2" class="col-sm-3 col-form-label">City</label>
+                                    <div class="col-sm-9">
+                                        <input type="text" class="form-control" id="city" name="city"
+                                               value="{{ user.city|default:'' }}">
+                                    </div>
+                                </div>
+                                <div class="row mb-3">
+                                    <label for="user_icon" class="col-sm-3 col-form-label">Avatar</label>
+                                    <div class="col-sm-9">
+                                        <div class="cv-file-picker" id="avatarPicker">
+                                            <input type="file" class="cv-file-picker__input" id="user_icon" name="user_icon" accept="image/*" autocomplete="off">
+                                            <button type="button" class="cv-file-picker__button" id="avatarTrigger">Choose file</button>
+                                            <span class="cv-file-picker__label" id="avatarLabel">No file selected</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3 row">
+                                    <div class="col-sm-9 offset-sm-3">
+                                        <button type="submit" class="btn btn-primary">Save</button>
+                                    </div>
+                                </div>
+
+                            </form>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="col-lg-4">
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="d-flex flex-column align-items-center text-center">
+                                {% if user.user_icon and user.user_icon.name != 'avatar.jpg' %}
+                                    <img src="{{ user.user_icon.url }}"
+                                        alt="{{ user.nickname|default:user.username }}"
+                                        class="rounded-circle "
+                                        style="width: 96px; height: 96px; object-fit: cover;">
+                                {% else %}
+                                    <div class="avatar-fallback d-flex align-items-center justify-content-center"
+                                        style="width: 96px; height: 96px; font-size: 2rem;">
+                                        {{ user.nickname|default:user.username|slice:":1"|upper }}
+                                    </div>
+                                {% endif %}
+                                <div class="mt-3">
+                                    <h4>{{ user.nickname|default:user.username }}</h4>
+                                    <p class="text-secondary mb-1">{{ user.real_name|default:'' }}</p>
+                                    <p class="text-muted font-size-sm">{{ user.city|default:'Unknown' }}{% if user.nationality %}, {% endif %}{{ user.nationality|default:'' }}</p>
+                                </div>
+                            </div>
+                            <hr class="my-4">
+                            <ul class="list-group list-group-flush">
+                                <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                    <h6 class="mb-0"><i class="bi bi-envelope bsa-font-20"></i> Email</h6>
+                                    <span class="text-secondary">{{ user.email|default:'' }}</span>
+                                </li>
+                                <li class="list-group-item d-flex justify-content-between align-items-center flex-wrap">
+                                    <h6 class="mb-0"><i class="bi bi-telephone bsa-font-20"></i> Phone Number</h6>
+                                    <span class="text-secondary">{{ user.phone|default:'' }}</span>
+                                </li>
+                            </ul>
+                        </div>
+                        <a href="{% url 'users:user_profile' user.id %}" class="btn btn-outline-primary btn-sm">
+                            View Public Profile
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+{% endblock content %}
+
+{% block extra_js %}
+<script>
+(function () {
+    const input = document.getElementById('user_icon');
+    const trigger = document.getElementById('avatarTrigger');
+    const label = document.getElementById('avatarLabel');
+
+    if (!input || !trigger || !label) return;
+
+    trigger.addEventListener('click', function () {
+        input.click();
+    });
+
+    input.addEventListener('change', function () {
+        const files = Array.from(input.files || []);
+        label.textContent = files.length ? files[0].name : 'No file selected';
+    });
+})();
+</script>
+{% endblock extra_js %}
